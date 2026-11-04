@@ -25,7 +25,7 @@ class UsuarioFactory extends Factory
     public function definition(): array
     {
         return [
-            'nome_completo' => fake()->name(),
+            'nome_completo' => fake()->firstName().' '.fake()->lastName().' '.fake()->lastName(),
             'data_nascimento' => fake()->date('Y-m-d', '-18 years'),
             'cpf' => fake()->unique()->cpf(false),
             'email' => fake()->unique()->safeEmail(),
