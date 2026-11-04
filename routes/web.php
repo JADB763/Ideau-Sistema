@@ -3,8 +3,15 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CadastroController;
 use App\Http\Controllers\ContaController;
+use App\Http\Controllers\DocumentoAcaoController;
+use App\Http\Controllers\DocumentoController;
 use App\Http\Controllers\EmpresaController;
 use App\Http\Controllers\EstagioController;
+use App\Http\Controllers\HistoricoController;
+use App\Http\Controllers\InicioController;
+use App\Http\Controllers\ModeloController;
+use App\Http\Controllers\TccAcaoController;
+use App\Http\Controllers\TccController;
 use App\Http\Controllers\UsuarioController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,7 +21,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware(['auth', 'auth.session', 'ativo'])->group(function () {
-    Route::view('/', 'inicio')->name('inicio');
+    Route::get('/', InicioController::class)->name('inicio');
 
     Route::get('/conta', [ContaController::class, 'edit'])->name('conta');
     Route::put('/conta/senha', [ContaController::class, 'updateSenha'])->name('conta.senha');
@@ -36,4 +43,20 @@ Route::middleware(['auth', 'auth.session', 'ativo'])->group(function () {
 
     // Estágios: cada perfil vê os seus (EstagioPolicy / Estagio::visivelPara).
     Route::resource('estagios', EstagioController::class)->only(['index', 'show']);
+
+    // TCC: proposta e detalhe; cada etapa do fluxo em /acoes/{acao}. O serviço confere quem pode fazer o quê.
+    Route::resource('tccs', TccController::class)->except('destroy');
+    Route::get('/tccs/{tcc}/acoes/{acao}', [TccAcaoController::class, 'create'])->name('tccs.acoes.create');
+    Route::post('/tccs/{tcc}/acoes/{acao}', [TccAcaoController::class, 'store'])->name('tccs.acoes.store');
+    Route::get('/tccs/{tcc}/versoes/{versao}/pdf', [TccAcaoController::class, 'baixarVersao'])->name('tccs.versoes.pdf');
+
+    // Documentos de estágio: requisição com prévia, detalhe e etapas.
+    Route::post('/documentos/previa', [DocumentoController::class, 'previa'])->name('documentos.previa');
+    Route::resource('documentos', DocumentoController::class)->only(['index', 'create', 'store', 'show'])
+        ->parameters(['documentos' => 'documento']);
+    Route::get('/documentos/{documento}/acoes/{acao}', [DocumentoAcaoController::class, 'create'])->name('documentos.acoes.create');
+    Route::post('/documentos/{documento}/acoes/{acao}', [DocumentoAcaoController::class, 'store'])->name('documentos.acoes.store');
+
+    Route::get('/modelos', ModeloController::class)->name('modelos.index');
+    Route::get('/historico', HistoricoController::class)->name('historico');
 });

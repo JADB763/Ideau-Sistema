@@ -69,6 +69,7 @@ class EstagioController extends Controller
 
         return view('estagios.show', [
             'estagio' => $estagio->load('aluno', 'empresa', 'orientador'),
+            'documentos' => $estagio->documentos()->orderByDesc('id')->get(),
             'eventos' => $estagio->eventos()->with('usuario')->limit(200)->get(),
         ]);
     }

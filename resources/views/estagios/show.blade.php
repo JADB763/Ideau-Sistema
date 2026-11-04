@@ -28,6 +28,20 @@
                 <div class="full"><dt>Atividades previstas</dt><dd>{!! nl2br(e($estagio->atividades ?? '—')) !!}</dd></div>
             </dl>
         </section>
+        <section class="panel">
+            <h2>Documentos do estágio</h2>
+            @forelse ($documentos as $documento)
+                <div class="version-row">
+                    <div><strong><a href="{{ route('documentos.show', $documento) }}">{{ $documento->tipo->value }}</a></strong><small>Atualizado em {{ $documento->atualizado_em->format('d/m/Y') }}</small></div>
+                    <x-badge :texto="$documento->status->value" />
+                </div>
+            @empty
+                <div class="mini-empty">Nenhum documento gerado para este estágio.</div>
+            @endforelse
+            @can('create', [\App\Models\DocumentoEstagio::class, $estagio])
+                <div class="section-end"><a class="button secondary" href="{{ route('documentos.create', ['estagio' => $estagio->id]) }}">Gerar documento deste estágio →</a></div>
+            @endcan
+        </section>
         @if ($podeAlterar)
             <section class="panel">
                 <h2>Situação do estágio</h2>

@@ -66,6 +66,26 @@ class TccWorkflow
         return array_values(array_filter($this->acoesDaEtapa($tcc->status), fn (AcaoTcc $acao) => $this->pode($tcc, $acao, $usuario)));
     }
 
+    /**
+     * O TCC espera uma ação que cabe a este usuário (painel "Aguardando sua ação").
+     * Registrar orientação é opcional e não conta; a nota da banca conta só enquanto não foi dada.
+     */
+    public function aguardaAcaoDe(Tcc $tcc, Usuario $usuario): bool
+    {
+        foreach ($this->acoesDaEtapa($tcc->status) as $acao) {
+            if ($acao === AcaoTcc::Reuniao || ! $this->ehResponsavel($tcc, $acao, $usuario)) {
+                continue;
+            }
+            if ($acao === AcaoTcc::Avaliar && $this->banca($tcc)->avaliacoes()->where('id_professor', $usuario->id)->exists()) {
+                continue;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
     public function pode(Tcc $tcc, AcaoTcc $acao, Usuario $usuario): bool
     {
         return $usuario->isCoordenacao() || $this->ehResponsavel($tcc, $acao, $usuario);
@@ -235,7 +255,7 @@ class TccWorkflow
     /**
      * Quem normalmente faz cada etapa.
      */
-    private function ehResponsavel(Tcc $tcc, AcaoTcc $acao, Usuario $usuario): bool
+    public function ehResponsavel(Tcc $tcc, AcaoTcc $acao, Usuario $usuario): bool
     {
         $ehAluno = $usuario->isAluno() && $usuario->id === $tcc->id_aluno;
         $ehOrientador = $usuario->isProfessor() && $usuario->id === $tcc->id_professor_orientador;

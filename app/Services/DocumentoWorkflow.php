@@ -49,6 +49,20 @@ class DocumentoWorkflow
         return array_values(array_filter($this->acoesDaEtapa($documento->status), fn (AcaoDocumento $acao) => $this->pode($documento, $acao, $usuario)));
     }
 
+    /**
+     * O documento espera uma ação deste usuário. Criar nova versão é sempre possível e não conta.
+     */
+    public function aguardaAcaoDe(DocumentoEstagio $documento, Usuario $usuario): bool
+    {
+        foreach ($this->acoesDaEtapa($documento->status) as $acao) {
+            if ($acao !== AcaoDocumento::Revisar && $this->ehResponsavel($documento, $acao, $usuario)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function pode(DocumentoEstagio $documento, AcaoDocumento $acao, Usuario $usuario): bool
     {
         return $usuario->isCoordenacao() || $this->ehResponsavel($documento, $acao, $usuario);
@@ -178,7 +192,7 @@ class DocumentoWorkflow
         });
     }
 
-    private function ehResponsavel(DocumentoEstagio $documento, AcaoDocumento $acao, Usuario $usuario): bool
+    public function ehResponsavel(DocumentoEstagio $documento, AcaoDocumento $acao, Usuario $usuario): bool
     {
         $estagio = $documento->estagio;
         $ehAluno = $usuario->isAluno() && $usuario->id === $estagio->id_aluno;
