@@ -10,3 +10,5 @@
 .template-preview{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;font-size:13px;line-height:1.8;background:#fafcfb;padding:22px;border:1px solid #e1e8e4;border-radius:8px}.registry-grid .badge+h2{margin-top:16px}summary{cursor:pointer;color:#176b52}.sidebar nav+nav{margin-top:7px}
 
 
+/* Adicionado no Laravel: paginação das listas. */
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-top:1px solid #edf1f2;font-size:12px}

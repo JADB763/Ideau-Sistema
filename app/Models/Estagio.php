@@ -6,6 +6,7 @@ use App\Enums\EstagioStatus;
 use App\Models\Concerns\HasEventos;
 use Database\Factories\EstagioFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,6 +48,14 @@ class Estagio extends Model
             'status' => EstagioStatus::class,
             'horas_semanais' => 'decimal:1',
         ];
+    }
+
+    /**
+     * "Aluno — Empresa", como o título do estágio no Campus.
+     */
+    protected function titulo(): Attribute
+    {
+        return Attribute::get(fn () => $this->aluno->nome_completo.' — '.$this->empresa->nome);
     }
 
     /**

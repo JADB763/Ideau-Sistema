@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TipoUsuario;
+use App\Models\Concerns\HasEventos;
 use Database\Factories\UsuarioFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
 class Usuario extends Authenticatable
 {
     /** @use HasFactory<UsuarioFactory> */
-    use HasFactory, Notifiable;
+    use HasEventos, HasFactory, Notifiable;
 
     protected $table = 'Usuario';
 
