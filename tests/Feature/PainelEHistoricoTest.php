@@ -21,12 +21,12 @@ beforeEach(function () {
 it('mostra em "Aguardando sua ação" só o que cabe a cada um', function () {
     // Proposta: cabe ao aluno solicitar a orientação.
     $this->actingAs($this->aluno)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'TCC do painel', 'Processos em acompanhamento']);
-    $this->actingAs($this->orientador)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'Nada esperando por você', 'Processos em acompanhamento', 'TCC do painel']);
+    $this->actingAs($this->orientador)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'Nenhum processo aguardando sua ação', 'Processos em acompanhamento', 'TCC do painel']);
 
     $this->fluxo->executar($this->tcc, AcaoTcc::Solicitar, $this->aluno, ['revisao' => $this->tcc->revisao]);
 
     $this->actingAs($this->orientador)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'TCC do painel', 'Processos em acompanhamento']);
-    $this->actingAs($this->aluno)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'Nada esperando por você']);
+    $this->actingAs($this->aluno)->get('/')->assertSeeInOrder(['Aguardando sua ação', 'Nenhum processo aguardando sua ação']);
 });
 
 it('conta só os registros visíveis ao usuário', function () {

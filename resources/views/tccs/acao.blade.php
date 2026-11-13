@@ -25,7 +25,9 @@
                 @break
             @case (AcaoTcc::Versao)
                 <x-campo name="titulo" label="Título do TCC" :value="$tcc->titulo" maxlength="200" full />
-                <x-campo name="pdf" label="Arquivo PDF do TCC (até 10 MB)" type="file" />
+                <x-campo name="pdf" label="Arquivo PDF do TCC (até 10 MB)" type="file" :required="false" />
+                <x-campo name="link" label="Link do TCC (Google Docs, Drive…)" type="url" :required="false" maxlength="2000" placeholder="https://docs.google.com/…" full />
+                <p class="full muted small">Envie o PDF, informe um link ou os dois. Se usar link, deixe o documento compartilhado com o orientador e a banca. Diferente do PDF, o conteúdo de um link pode mudar depois do envio.</p>
                 @break
             @case (AcaoTcc::Agendar)
                 <x-campo name="data" label="Data da defesa" type="date" />

@@ -23,6 +23,7 @@ class TccLog extends Model
         'data_orientacao',
         'id_usuario',
         'arquivo',
+        'link',
         'titulo',
         'comentario',
     ];

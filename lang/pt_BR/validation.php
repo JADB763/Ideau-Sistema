@@ -75,6 +75,13 @@ return [
     'string' => 'O campo :attribute deve ser um texto.',
     'unique' => 'Já existe um cadastro com este :attribute.',
     'uploaded' => 'Falha no envio do arquivo :attribute.',
+    'url' => 'O campo :attribute deve ser um endereço válido, começando com http:// ou https://.',
+
+    'custom' => [
+        'pdf' => [
+            'required_without' => 'Envie o PDF do TCC ou informe um link (ex.: Google Docs).',
+        ],
+    ],
 
     'attributes' => [
         'cpf' => 'CPF',
@@ -83,6 +90,8 @@ return [
         'nome_completo' => 'nome completo',
         'data_nascimento' => 'data de nascimento',
         'email' => 'e-mail',
+        'pdf' => 'arquivo PDF',
+        'link' => 'link do TCC',
     ],
 
 ];

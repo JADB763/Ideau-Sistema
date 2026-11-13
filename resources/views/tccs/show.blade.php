@@ -68,14 +68,21 @@
 
         <section class="panel">
             <h2>Versões do TCC</h2>
-            <p class="muted">O cadastro formal com PDF acontece durante a orientação, antes da solicitação de defesa.</p>
+            <p class="muted">O cadastro formal (PDF, link ou os dois) acontece durante a orientação, antes da solicitação de defesa.</p>
             @forelse ($tcc->versoes->reverse() as $versao)
                 <div class="version-row">
                     <div><strong>Versão {{ $loop->remaining + 1 }} · {{ $versao->titulo }}</strong><small>{{ $versao->data_enviado->format('d/m/Y H:i') }}{{ $tcc->id_versao_liberada === $versao->id ? ' · liberada para defesa' : '' }}{{ $versao->comentario !== '' ? ' · '.$versao->comentario : '' }}</small></div>
-                    <a class="button secondary small" href="{{ route('tccs.versoes.pdf', [$tcc, $versao]) }}">Baixar PDF</a>
+                    <span>
+                        @if ($versao->link)
+                            <a class="button secondary small" href="{{ $versao->link }}" target="_blank" rel="noopener noreferrer">Abrir link ↗</a>
+                        @endif
+                        @if ($versao->arquivo)
+                            <a class="button secondary small" href="{{ route('tccs.versoes.pdf', [$tcc, $versao]) }}">Baixar PDF</a>
+                        @endif
+                    </span>
                 </div>
             @empty
-                <div class="mini-empty">Nenhum PDF cadastrado ainda.</div>
+                <div class="mini-empty">Nenhuma versão cadastrada ainda.</div>
             @endforelse
         </section>
 

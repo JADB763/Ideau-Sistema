@@ -24,7 +24,7 @@
 @endphp
 <x-layouts.app titulo="Visão geral" pagina="inicio">
 <div class="page-heading"><div><div class="eyebrow">SEU PAINEL ACADÊMICO</div><h1>Olá, {{ strtok($usuario->nome_completo, ' ') }}.</h1><p>Acompanhe cada etapa. Deixe a papelada organizada.</p></div>
-    @if ($usuario->isCoordenacao())<a class="button" href="{{ route('estagios.create') }}">+ Novo estágio</a>@endif
+    @if ($usuario->isCoordenacao())<a class="button" style="display: none;" href="{{ route('estagios.create') }}">+ Novo estágio</a>@endif
 </div>
 <x-erros />
 
@@ -38,7 +38,7 @@
     <div class="stack">
         <section class="panel flush">
             <div class="panel-heading"><div><h2>Aguardando sua ação</h2><p class="muted small">Etapas que cabem a você agora.</p></div><span @class(['badge', 'pending' => $aguardando->isNotEmpty()])>{{ $aguardando->count() }}</span></div>
-            @include('partials.tabela-processos', ['linhas' => $aguardando, 'vazio' => 'Nada esperando por você. Bom trabalho!'])
+            @include('partials.tabela-processos', ['linhas' => $aguardando, 'vazio' => 'Nenhum processo aguardando sua ação.'])
         </section>
         <section class="panel flush">
             <div class="panel-heading"><div><h2>Processos em acompanhamento</h2><p class="muted small">Continue de onde parou.</p></div><span class="badge">{{ $contagens[3][1] }}</span></div>

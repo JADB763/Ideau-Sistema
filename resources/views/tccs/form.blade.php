@@ -4,7 +4,7 @@
 @endphp
 <x-layouts.app :titulo="$titulo" pagina="tcc">
 <a class="back-link" href="{{ $editando ? route('tccs.show', $tcc) : route('tccs.index') }}">← Voltar</a>
-<div class="page-heading"><div><div class="eyebrow">TCC</div><h1>{{ $titulo }}</h1><p>{{ $editando ? $tcc->titulo : 'Tema, resumo e o orientador pretendido. O cadastro formal com PDF vem depois, durante a orientação.' }}</p></div></div>
+<div class="page-heading"><div><div class="eyebrow">TCC</div><h1>{{ $titulo }}</h1><p>{{ $editando ? $tcc->titulo : 'Tema, resumo e o orientador pretendido. O cadastro formal (PDF ou link) vem depois, durante a orientação.' }}</p></div></div>
 <x-erros />
 <section class="panel form-panel">
     <form method="post" action="{{ $editando ? route('tccs.update', $tcc) : route('tccs.store') }}" class="form-grid">

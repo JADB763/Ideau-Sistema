@@ -29,7 +29,7 @@ enum AcaoTcc: string
             self::AprovarOrientacao => 'Aprovar orientação',
             self::Recusar => 'Devolver',
             self::Reuniao => 'Registrar orientação',
-            self::Versao => 'Cadastrar TCC / nova versão PDF',
+            self::Versao => 'Cadastrar TCC / nova versão',
             self::Liberar => 'Liberar para defesa',
             self::SolicitarDefesa => 'Solicitar defesa',
             self::AutorizarDefesa => 'Autorizar defesa',

@@ -114,7 +114,9 @@ class TccWorkflow
             AcaoTcc::Reuniao => ['data' => ['required', 'date', 'before_or_equal:today']],
             AcaoTcc::Versao => [
                 'titulo' => ['required', 'string', 'max:200'],
-                'pdf' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+                // PDF, link (ex.: Google Docs) ou os dois. Só links http/https, nunca javascript: etc.
+                'pdf' => ['nullable', 'required_without:link', 'file', 'mimes:pdf', 'max:10240'],
+                'link' => ['nullable', 'url:http,https', 'max:2000'],
             ],
             AcaoTcc::Agendar => [
                 'data' => ['required', 'date_format:Y-m-d'],
@@ -336,27 +338,33 @@ class TccWorkflow
     /**
      * Cadastro formal do TCC / nova versão em PDF. Retorna o caminho salvo, para limpeza em caso de erro.
      */
-    private function registrarVersao(Tcc $tcc, Usuario $autor, array $validos): string
+    private function registrarVersao(Tcc $tcc, Usuario $autor, array $validos): ?string
     {
-        /** @var UploadedFile $pdf */
-        $pdf = $validos['pdf'];
-        if (file_get_contents($pdf->getRealPath(), false, null, 0, 5) !== '%PDF-') {
-            $this->falha('Envie um arquivo PDF válido.');
-        }
+        /** @var UploadedFile|null $pdf */
+        $pdf = $validos['pdf'] ?? null;
+        $caminho = null;
+        $arquivo = null;
 
-        $caminho = Storage::disk('local')->putFileAs('tcc', $pdf, Str::uuid().'.pdf');
-        $arquivo = Arquivo::create([
-            'id_usuario' => $autor->id,
-            'nome' => Str::limit(basename($pdf->getClientOriginalName()), 180, '') ?: 'tcc.pdf',
-            'caminho' => $caminho,
-            'sha256' => hash_file('sha256', $pdf->getRealPath()),
-            'tamanho_bytes' => $pdf->getSize(),
-        ]);
+        if ($pdf) {
+            if (file_get_contents($pdf->getRealPath(), false, null, 0, 5) !== '%PDF-') {
+                $this->falha('Envie um arquivo PDF válido.');
+            }
+
+            $caminho = Storage::disk('local')->putFileAs('tcc', $pdf, Str::uuid().'.pdf');
+            $arquivo = Arquivo::create([
+                'id_usuario' => $autor->id,
+                'nome' => Str::limit(basename($pdf->getClientOriginalName()), 180, '') ?: 'tcc.pdf',
+                'caminho' => $caminho,
+                'sha256' => hash_file('sha256', $pdf->getRealPath()),
+                'tamanho_bytes' => $pdf->getSize(),
+            ]);
+        }
 
         $tcc->logs()->create([
             'tipo' => TipoLog::Versao,
             'id_usuario' => $autor->id,
-            'arquivo' => $arquivo->id,
+            'arquivo' => $arquivo?->id,
+            'link' => $validos['link'] ?? null,
             'titulo' => $validos['titulo'],
             'comentario' => (string) ($validos['nota'] ?? ''),
         ]);
@@ -372,7 +380,7 @@ class TccWorkflow
     {
         $ultima = $tcc->versoes()->reorder()->latest('id')->first();
         if (! $ultima) {
-            $this->falha('Cadastre o PDF do TCC antes de liberar.');
+            $this->falha('Cadastre uma versão do TCC (PDF ou link) antes de liberar.');
         }
 
         $tcc->id_versao_liberada = $ultima->id;

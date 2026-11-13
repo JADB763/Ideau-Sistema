@@ -171,3 +171,34 @@ it('devolve com mensagem quando a tela está desatualizada', function () {
         ->assertRedirect(route('tccs.show', $tcc))
         ->assertSessionHasErrors(['acao' => 'Este TCC mudou em outra aba. Atualize a página antes de continuar.']);
 });
+
+it('mostra a versão com link para abrir em nova aba, sem botão de PDF', function () {
+    $tcc = propostaPelaTela();
+    foreach ([[$this->aluno, AcaoTcc::Solicitar], [$this->orientador, AcaoTcc::Aceitar], [$this->coordenacao, AcaoTcc::AprovarOrientacao]] as [$autor, $acao]) {
+        postarAcao($autor, $acao);
+    }
+
+    $this->actingAs($this->aluno)->get(route('tccs.acoes.create', [$tcc, AcaoTcc::Versao]))
+        ->assertSee('name="link"', false)
+        ->assertSee('Envie o PDF, informe um link ou os dois.');
+
+    postarAcao($this->aluno, AcaoTcc::Versao, ['titulo' => 'Final', 'link' => 'https://docs.google.com/document/d/abc/edit'])->assertSessionHasNoErrors();
+    $versao = $tcc->versoes()->sole();
+
+    $this->actingAs($this->orientador)->get(route('tccs.show', $tcc))
+        ->assertSee('href="https://docs.google.com/document/d/abc/edit" target="_blank" rel="noopener noreferrer"', false)
+        ->assertSee('Abrir link')
+        ->assertDontSee(route('tccs.versoes.pdf', [$tcc, $versao]));
+
+    $this->get(route('tccs.versoes.pdf', [$tcc, $versao]))->assertNotFound();
+});
+
+it('pela tela, sem PDF nem link, mostra o erro', function () {
+    $tcc = propostaPelaTela();
+    foreach ([[$this->aluno, AcaoTcc::Solicitar], [$this->orientador, AcaoTcc::Aceitar], [$this->coordenacao, AcaoTcc::AprovarOrientacao]] as [$autor, $acao]) {
+        postarAcao($autor, $acao);
+    }
+
+    postarAcao($this->aluno, AcaoTcc::Versao, ['titulo' => 'Final'])
+        ->assertSessionHasErrors(['pdf' => 'Envie o PDF do TCC ou informe um link (ex.: Google Docs).']);
+});

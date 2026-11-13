@@ -304,3 +304,40 @@ it('cria propostas: aluno para si, coordenação para qualquer aluno, professor 
         ->and(fn () => $this->fluxo->criarProposta($this->orientador, $dados))->toThrow(AuthorizationException::class)
         ->and(fn () => $this->fluxo->criarProposta($this->aluno, ['id_professor_orientador' => $this->aluno->id] + $dados))->toThrow(ValidationException::class);
 });
+
+it('aceita versão só com link, sem PDF, e permite liberá-la', function () {
+    avancarAte(TccStatus::EmOrientacao);
+    acao(AcaoTcc::Versao, $this->aluno, ['titulo' => 'TCC no Google Docs', 'link' => 'https://docs.google.com/document/d/abc123/edit']);
+
+    $versao = $this->tcc->versoes()->sole();
+    expect($versao->link)->toBe('https://docs.google.com/document/d/abc123/edit')
+        ->and($versao->arquivo)->toBeNull()
+        ->and(Storage::disk('local')->allFiles())->toBe([]);
+
+    acao(AcaoTcc::Liberar, $this->orientador);
+    expect($this->tcc->fresh()->id_versao_liberada)->toBe($versao->id);
+});
+
+it('aceita PDF e link na mesma versão', function () {
+    avancarAte(TccStatus::EmOrientacao);
+    acao(AcaoTcc::Versao, $this->aluno, ['titulo' => 'Os dois', 'pdf' => pdf(), 'link' => 'https://drive.google.com/file/d/xyz']);
+
+    $versao = $this->tcc->versoes()->sole();
+    expect($versao->link)->toBe('https://drive.google.com/file/d/xyz')
+        ->and($versao->anexo)->not->toBeNull();
+});
+
+it('exige PDF ou link na versão', function () {
+    avancarAte(TccStatus::EmOrientacao);
+
+    expect(fn () => acao(AcaoTcc::Versao, $this->aluno, ['titulo' => 'Sem nada']))
+        ->toThrow(ValidationException::class, 'Envie o PDF do TCC ou informe um link (ex.: Google Docs).');
+});
+
+it('recusa links que não são http ou https', function (string $link) {
+    avancarAte(TccStatus::EmOrientacao);
+
+    expect(fn () => acao(AcaoTcc::Versao, $this->aluno, ['titulo' => 'Link ruim', 'link' => $link]))
+        ->toThrow(ValidationException::class)
+        ->and($this->tcc->versoes()->count())->toBe(0);
+})->with(['javascript:alert(1)', 'ftp://exemplo.com/tcc.pdf', 'docs.google.com/document/d/abc']);

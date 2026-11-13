@@ -13,6 +13,5 @@
         <label>Senha<input type="password" name="senha" required autocomplete="current-password" maxlength="72"></label>
         <button>Entrar no Campus →</button>
     </form>
-    <p class="muted small">As contas são criadas pela coordenação.</p>
 </main>
 </x-layouts.auth>
