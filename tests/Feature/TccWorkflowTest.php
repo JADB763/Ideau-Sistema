@@ -4,6 +4,7 @@ use App\Enums\AcaoTcc;
 use App\Enums\FuncaoBanca;
 use App\Enums\StatusAprovacao;
 use App\Enums\TccStatus;
+use App\Enums\TipoLog;
 use App\Enums\TipoSolicitacao;
 use App\Models\Tcc;
 use App\Models\Usuario;
@@ -341,3 +342,51 @@ it('recusa links que não são http ou https', function (string $link) {
         ->toThrow(ValidationException::class)
         ->and($this->tcc->versoes()->count())->toBe(0);
 })->with(['javascript:alert(1)', 'ftp://exemplo.com/tcc.pdf', 'docs.google.com/document/d/abc']);
+
+it('o orientador devolve a versão com correções em PDF e link', function () {
+    avancarAte(TccStatus::VersaoEmAnalise);
+    acao(AcaoTcc::Recusar, $this->orientador, [
+        'nota' => 'Ajustar a metodologia; veja os comentários.',
+        'pdf' => pdf('correcoes.pdf'),
+        'link' => 'https://docs.google.com/document/d/correcoes/edit',
+    ]);
+
+    $correcao = $this->tcc->logs()->where('tipo', TipoLog::Correcao)->sole();
+    expect($this->tcc->fresh()->status)->toBe(TccStatus::EmOrientacao)
+        ->and($correcao->comentario)->toBe('Ajustar a metodologia; veja os comentários.')
+        ->and($correcao->link)->toBe('https://docs.google.com/document/d/correcoes/edit')
+        ->and($correcao->anexo->nome)->toBe('correcoes.pdf')
+        ->and($correcao->id_usuario)->toBe($this->orientador->id)
+        ->and($this->tcc->versoes()->count())->toBe(1)
+        ->and($this->tcc->acompanhamento()->count())->toBe(1);
+    Storage::disk('local')->assertExists($correcao->anexo->caminho);
+});
+
+it('a devolução sem anexo também fica registrada como correção', function () {
+    avancarAte(TccStatus::VersaoEmAnalise);
+    acao(AcaoTcc::Recusar, $this->orientador, ['nota' => 'Revisar as referências.']);
+
+    $correcao = $this->tcc->logs()->where('tipo', TipoLog::Correcao)->sole();
+    expect($correcao->arquivo)->toBeNull()
+        ->and($correcao->link)->toBeNull()
+        ->and($correcao->comentario)->toBe('Revisar as referências.');
+});
+
+it('registra orientação com material anexado', function () {
+    avancarAte(TccStatus::EmOrientacao);
+    acao(AcaoTcc::Reuniao, $this->orientador, ['data' => '2026-03-15', 'nota' => 'Modelo de capítulo', 'pdf' => pdf('modelo.pdf'), 'link' => 'https://drive.google.com/x']);
+
+    $orientacao = $this->tcc->orientacoes()->sole();
+    expect($orientacao->anexo->nome)->toBe('modelo.pdf')
+        ->and($orientacao->link)->toBe('https://drive.google.com/x');
+});
+
+it('recusa correção com arquivo que não é PDF e não deixa arquivo no disco', function () {
+    avancarAte(TccStatus::VersaoEmAnalise);
+    $arquivosAntes = Storage::disk('local')->allFiles();
+    $falso = UploadedFile::fake()->createWithContent('correcoes.pdf', 'não é pdf');
+
+    expect(fn () => acao(AcaoTcc::Recusar, $this->orientador, ['nota' => 'x', 'pdf' => $falso]))->toThrow(ValidationException::class)
+        ->and(Storage::disk('local')->allFiles())->toBe($arquivosAntes)
+        ->and($this->tcc->fresh()->status)->toBe(TccStatus::VersaoEmAnalise);
+});

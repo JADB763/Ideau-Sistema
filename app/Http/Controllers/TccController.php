@@ -57,7 +57,7 @@ class TccController extends Controller
     {
         Gate::authorize('view', $tcc);
 
-        $tcc->load('aluno', 'orientador', 'versoes.anexo', 'orientacoes.usuario', 'versaoLiberada', 'solicitacoes.resposta.usuario');
+        $tcc->load('aluno', 'orientador', 'versoes.anexo', 'acompanhamento.usuario', 'acompanhamento.anexo', 'versaoLiberada', 'solicitacoes.resposta.usuario');
         $defesa = $tcc->defesaAtual?->load('banca.professores', 'banca.avaliacoes', 'banca.ata');
         $usuario = $request->user();
 

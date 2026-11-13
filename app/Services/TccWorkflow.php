@@ -35,6 +35,13 @@ use Throwable;
 class TccWorkflow
 {
     /**
+     * PDFs gravados no disco durante a ação em andamento, para limpeza se ela falhar.
+     *
+     * @var list<string>
+     */
+    private array $arquivosSalvos = [];
+
+    /**
      * Ações oferecidas em cada etapa (available_actions do Campus).
      *
      * @return list<AcaoTcc>
@@ -109,15 +116,22 @@ class TccWorkflow
         $emNomeDeOutro = $this->emNomeDeOutro($tcc, $acao, $usuario);
         $notaObrigatoria = $emNomeDeOutro || in_array($acao, [AcaoTcc::Recusar, AcaoTcc::Reuniao], true);
         $professorAtivo = Rule::exists('Usuario', 'id')->where('tipo_usuario', TipoUsuario::Professor->value)->where('ativo', true);
+        // Anexo opcional: PDF, link (ex.: Google Docs) ou os dois. Só links http/https, nunca javascript: etc.
+        $anexo = [
+            'pdf' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+            'link' => ['nullable', 'url:http,https', 'max:2000'],
+        ];
 
         $regras = match ($acao) {
-            AcaoTcc::Reuniao => ['data' => ['required', 'date', 'before_or_equal:today']],
+            AcaoTcc::Reuniao => ['data' => ['required', 'date', 'before_or_equal:today'], ...$anexo],
+            // Na versão, o anexo é obrigatório: PDF ou link.
             AcaoTcc::Versao => [
                 'titulo' => ['required', 'string', 'max:200'],
-                // PDF, link (ex.: Google Docs) ou os dois. Só links http/https, nunca javascript: etc.
+                ...$anexo,
                 'pdf' => ['nullable', 'required_without:link', 'file', 'mimes:pdf', 'max:10240'],
-                'link' => ['nullable', 'url:http,https', 'max:2000'],
             ],
+            // Ao devolver uma versão, o orientador pode anexar as correções.
+            AcaoTcc::Recusar => $tcc->status === TccStatus::VersaoEmAnalise ? $anexo : [],
             AcaoTcc::Agendar => [
                 'data' => ['required', 'date_format:Y-m-d'],
                 'hora' => ['required', 'date_format:H:i'],
@@ -203,10 +217,10 @@ class TccWorkflow
      */
     public function executar(Tcc $tcc, AcaoTcc $acao, Usuario $autor, array $dados): Tcc
     {
-        $arquivoSalvo = null;
+        $this->arquivosSalvos = [];
 
         try {
-            return DB::transaction(function () use ($tcc, $acao, $autor, $dados, &$arquivoSalvo) {
+            return DB::transaction(function () use ($tcc, $acao, $autor, $dados) {
                 $tcc = Tcc::lockForUpdate()->findOrFail($tcc->getKey());
 
                 if (! in_array($acao, $this->acoesDaEtapa($tcc->status), true)) {
@@ -225,9 +239,9 @@ class TccWorkflow
                     AcaoTcc::Solicitar => $this->solicitar($tcc, TipoSolicitacao::Orientador, $nota, TccStatus::AguardandoOrientador),
                     AcaoTcc::Aceitar => $tcc->status = TccStatus::AguardandoCoordenacao,
                     AcaoTcc::AprovarOrientacao => $this->responder($tcc, TipoSolicitacao::Orientador, $autor, true, $nota, TccStatus::EmOrientacao),
-                    AcaoTcc::Recusar => $this->recusar($tcc, $autor, $nota),
+                    AcaoTcc::Recusar => $this->recusar($tcc, $autor, $validos),
                     AcaoTcc::Reuniao => $this->registrarReuniao($tcc, $autor, $validos),
-                    AcaoTcc::Versao => $arquivoSalvo = $this->registrarVersao($tcc, $autor, $validos),
+                    AcaoTcc::Versao => $this->registrarVersao($tcc, $autor, $validos),
                     AcaoTcc::Liberar => $this->liberar($tcc),
                     AcaoTcc::SolicitarDefesa => $this->solicitarDefesa($tcc, $nota),
                     AcaoTcc::AutorizarDefesa => $this->autorizarDefesa($tcc, $autor, $nota),
@@ -246,9 +260,8 @@ class TccWorkflow
                 return $tcc;
             });
         } catch (Throwable $e) {
-            if ($arquivoSalvo) {
-                Storage::disk('local')->delete($arquivoSalvo);
-            }
+            // A transação desfaz o banco; os PDFs já gravados no disco são apagados aqui.
+            Storage::disk('local')->delete($this->arquivosSalvos);
 
             throw $e;
         }
@@ -315,13 +328,32 @@ class TccWorkflow
     /**
      * Devolução: volta à etapa apropriada (mesmas regras do Campus).
      */
-    private function recusar(Tcc $tcc, Usuario $autor, ?string $motivo): void
+    private function recusar(Tcc $tcc, Usuario $autor, array $validos): void
     {
+        $motivo = $validos['nota'];
+
         match ($tcc->status) {
-            TccStatus::VersaoEmAnalise => $tcc->status = TccStatus::EmOrientacao,
+            TccStatus::VersaoEmAnalise => $this->devolverVersao($tcc, $autor, $validos),
             TccStatus::DefesaSolicitada => $this->responder($tcc, TipoSolicitacao::Defesa, $autor, false, $motivo, TccStatus::LiberadoParaDefesa),
             default => $this->responder($tcc, TipoSolicitacao::Orientador, $autor, false, $motivo, TccStatus::Proposta),
         };
+    }
+
+    /**
+     * Devolução da versão: o motivo e os anexos do orientador ficam como uma correção para o aluno.
+     */
+    private function devolverVersao(Tcc $tcc, Usuario $autor, array $validos): void
+    {
+        $tcc->logs()->create([
+            'tipo' => TipoLog::Correcao,
+            'id_usuario' => $autor->id,
+            'arquivo' => $this->anexar($autor, $validos)?->id,
+            'link' => $validos['link'] ?? null,
+            'titulo' => 'Correções do orientador',
+            'comentario' => $validos['nota'],
+        ]);
+
+        $tcc->status = TccStatus::EmOrientacao;
     }
 
     private function registrarReuniao(Tcc $tcc, Usuario $autor, array $validos): void
@@ -330,40 +362,22 @@ class TccWorkflow
             'tipo' => TipoLog::Orientacao,
             'data_orientacao' => $validos['data'],
             'id_usuario' => $autor->id,
+            'arquivo' => $this->anexar($autor, $validos)?->id,
+            'link' => $validos['link'] ?? null,
             'titulo' => 'Registro de orientação',
             'comentario' => $validos['nota'],
         ]);
     }
 
     /**
-     * Cadastro formal do TCC / nova versão em PDF. Retorna o caminho salvo, para limpeza em caso de erro.
+     * Cadastro formal do TCC / nova versão (PDF, link ou os dois).
      */
-    private function registrarVersao(Tcc $tcc, Usuario $autor, array $validos): ?string
+    private function registrarVersao(Tcc $tcc, Usuario $autor, array $validos): void
     {
-        /** @var UploadedFile|null $pdf */
-        $pdf = $validos['pdf'] ?? null;
-        $caminho = null;
-        $arquivo = null;
-
-        if ($pdf) {
-            if (file_get_contents($pdf->getRealPath(), false, null, 0, 5) !== '%PDF-') {
-                $this->falha('Envie um arquivo PDF válido.');
-            }
-
-            $caminho = Storage::disk('local')->putFileAs('tcc', $pdf, Str::uuid().'.pdf');
-            $arquivo = Arquivo::create([
-                'id_usuario' => $autor->id,
-                'nome' => Str::limit(basename($pdf->getClientOriginalName()), 180, '') ?: 'tcc.pdf',
-                'caminho' => $caminho,
-                'sha256' => hash_file('sha256', $pdf->getRealPath()),
-                'tamanho_bytes' => $pdf->getSize(),
-            ]);
-        }
-
         $tcc->logs()->create([
             'tipo' => TipoLog::Versao,
             'id_usuario' => $autor->id,
-            'arquivo' => $arquivo?->id,
+            'arquivo' => $this->anexar($autor, $validos)?->id,
             'link' => $validos['link'] ?? null,
             'titulo' => $validos['titulo'],
             'comentario' => (string) ($validos['nota'] ?? ''),
@@ -372,8 +386,32 @@ class TccWorkflow
         $tcc->titulo = $validos['titulo'];
         $tcc->id_versao_liberada = null;
         $tcc->status = TccStatus::VersaoEmAnalise;
+    }
 
-        return $caminho;
+    /**
+     * Salva o PDF enviado, se houver. O caminho fica guardado para ser apagado se a ação falhar.
+     */
+    private function anexar(Usuario $autor, array $validos): ?Arquivo
+    {
+        /** @var UploadedFile|null $pdf */
+        $pdf = $validos['pdf'] ?? null;
+        if (! $pdf) {
+            return null;
+        }
+        if (file_get_contents($pdf->getRealPath(), false, null, 0, 5) !== '%PDF-') {
+            $this->falha('Envie um arquivo PDF válido.');
+        }
+
+        $caminho = Storage::disk('local')->putFileAs('tcc', $pdf, Str::uuid().'.pdf');
+        $this->arquivosSalvos[] = $caminho;
+
+        return Arquivo::create([
+            'id_usuario' => $autor->id,
+            'nome' => Str::limit(basename($pdf->getClientOriginalName()), 180, '') ?: 'tcc.pdf',
+            'caminho' => $caminho,
+            'sha256' => hash_file('sha256', $pdf->getRealPath()),
+            'tamanho_bytes' => $pdf->getSize(),
+        ]);
     }
 
     private function liberar(Tcc $tcc): void

@@ -202,3 +202,39 @@ it('pela tela, sem PDF nem link, mostra o erro', function () {
     postarAcao($this->aluno, AcaoTcc::Versao, ['titulo' => 'Final'])
         ->assertSessionHasErrors(['pdf' => 'Envie o PDF do TCC ou informe um link (ex.: Google Docs).']);
 });
+
+it('o aluno vê e baixa as correções enviadas pelo orientador', function () {
+    $tcc = propostaPelaTela();
+    foreach ([[$this->aluno, AcaoTcc::Solicitar], [$this->orientador, AcaoTcc::Aceitar], [$this->coordenacao, AcaoTcc::AprovarOrientacao]] as [$autor, $acao]) {
+        postarAcao($autor, $acao);
+    }
+    postarAcao($this->aluno, AcaoTcc::Versao, ['titulo' => 'Final', 'pdf' => pdfTela()]);
+
+    $this->actingAs($this->orientador)->get(route('tccs.acoes.create', [$tcc, AcaoTcc::Recusar]))
+        ->assertSee('PDF com as correções')->assertSee('Link com as correções');
+
+    postarAcao($this->orientador, AcaoTcc::Recusar, [
+        'nota' => 'Rever a conclusão.',
+        'pdf' => UploadedFile::fake()->createWithContent('comentarios.pdf', "%PDF-1.4\n%%EOF\n"),
+        'link' => 'https://docs.google.com/document/d/coment/edit',
+    ])->assertSessionHasNoErrors();
+    $correcao = $tcc->logs()->where('tipo', 'Correção')->sole();
+
+    $this->actingAs($this->aluno)->get(route('tccs.show', $tcc))
+        ->assertSee('Orientação e correções')
+        ->assertSee('Correções do orientador')
+        ->assertSee('Rever a conclusão.')
+        ->assertSee('href="https://docs.google.com/document/d/coment/edit"', false)
+        ->assertSee(route('tccs.versoes.pdf', [$tcc, $correcao]));
+
+    $this->get(route('tccs.versoes.pdf', [$tcc, $correcao]))->assertOk()->assertDownload("TCC-{$tcc->id}-correcao-{$correcao->id}.pdf");
+});
+
+it('só mostra campos de anexo na devolução de versão, não na recusa da orientação', function () {
+    $tcc = propostaPelaTela();
+    postarAcao($this->aluno, AcaoTcc::Solicitar);
+
+    $this->actingAs($this->orientador)->get(route('tccs.acoes.create', [$tcc, AcaoTcc::Recusar]))
+        ->assertOk()
+        ->assertDontSee('PDF com as correções');
+});

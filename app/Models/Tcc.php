@@ -96,6 +96,14 @@ class Tcc extends Model
         return $this->logs()->where('tipo', TipoLog::Orientacao)->orderBy('data_orientacao');
     }
 
+    /**
+     * Registros de orientação e correções do orientador, em ordem de envio.
+     */
+    public function acompanhamento(): HasMany
+    {
+        return $this->logs()->whereIn('tipo', [TipoLog::Orientacao, TipoLog::Correcao])->orderBy('id');
+    }
+
     public function versaoLiberada(): BelongsTo
     {
         return $this->belongsTo(TccLog::class, 'id_versao_liberada');

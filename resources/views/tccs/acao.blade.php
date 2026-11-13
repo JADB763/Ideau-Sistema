@@ -1,8 +1,11 @@
 @php
     use App\Enums\AcaoTcc;
     $notaObrigatoria = $emNomeDeOutro || in_array($acao, [AcaoTcc::Recusar, AcaoTcc::Reuniao], true);
+    // Ao devolver uma versão, o orientador pode anexar as correções; numa orientação, um material de apoio.
+    $devolveVersao = $acao === AcaoTcc::Recusar && $tcc->status === \App\Enums\TccStatus::VersaoEmAnalise;
+    $anexoOpcional = $devolveVersao || $acao === AcaoTcc::Reuniao;
     $rotuloNota = match ($acao) {
-        AcaoTcc::Recusar => 'Motivo da devolução',
+        AcaoTcc::Recusar => $devolveVersao ? 'Motivo da devolução e correções pedidas' : 'Motivo da devolução',
         AcaoTcc::Reuniao => 'Registro da orientação',
         default => $emNomeDeOutro ? 'Referência da decisão recebida (e-mail, ata, ofício…)' : 'Observação',
     };
@@ -15,7 +18,7 @@
     <div class="notice">Você está registrando, em nome do responsável, uma decisão recebida por outro meio. Informe a referência e confirme abaixo; o registro fica no histórico do processo.</div>
 @endif
 <section class="panel form-panel">
-    <form method="post" action="{{ route('tccs.acoes.store', [$tcc, $acao]) }}" class="form-grid" @if ($acao === AcaoTcc::Versao) enctype="multipart/form-data" @endif>
+    <form method="post" action="{{ route('tccs.acoes.store', [$tcc, $acao]) }}" class="form-grid" enctype="multipart/form-data">
         @csrf
         <input type="hidden" name="revisao" value="{{ $tcc->revisao }}">
 
@@ -50,6 +53,11 @@
         @endswitch
 
         <x-campo name="nota" :label="$rotuloNota" type="textarea" :required="$notaObrigatoria" />
+        @if ($anexoOpcional)
+            <x-campo name="pdf" :label="$devolveVersao ? 'PDF com as correções (até 10 MB)' : 'Arquivo PDF (até 10 MB)'" type="file" :required="false" />
+            <x-campo name="link" :label="$devolveVersao ? 'Link com as correções (Google Docs, Drive…)' : 'Link (Google Docs, Drive…)'" type="url" :required="false" maxlength="2000" placeholder="https://docs.google.com/…" full />
+            <p class="full muted small">Anexo opcional: um PDF, um link ou os dois. O aluno vê em “Orientação e correções”, na página do TCC.</p>
+        @endif
         @if ($emNomeDeOutro)
             <x-campo name="confirmado" label="Confirmo que estou registrando uma decisão ou informação efetivamente recebida." type="checkbox" />
         @endif

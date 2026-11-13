@@ -87,11 +87,30 @@
         </section>
 
         <section class="panel">
-            <h2>Registros de orientação</h2>
-            @forelse ($tcc->orientacoes->reverse() as $orientacao)
-                <article class="meeting"><strong>{{ $orientacao->data_orientacao->format('d/m/Y') }}</strong><p>{!! nl2br(e($orientacao->comentario)) !!}</p></article>
+            <h2>Orientação e correções</h2>
+            <p class="muted small">Reuniões registradas pelo orientador e correções enviadas ao devolver uma versão.</p>
+            @forelse ($tcc->acompanhamento->reverse() as $registro)
+                <article class="meeting">
+                    @if ($registro->tipo === \App\Enums\TipoLog::Correcao)
+                        <strong>Correções do orientador · {{ $registro->data_enviado->format('d/m/Y') }}</strong>
+                    @else
+                        <strong>Orientação · {{ $registro->data_orientacao->format('d/m/Y') }}</strong>
+                    @endif
+                    <p>{!! nl2br(e($registro->comentario)) !!}</p>
+                    <small class="muted">{{ $registro->usuario?->nome_completo }}</small>
+                    @if ($registro->link || $registro->arquivo)
+                        <div class="section-end">
+                            @if ($registro->link)
+                                <a class="button secondary small" href="{{ $registro->link }}" target="_blank" rel="noopener noreferrer">Abrir link ↗</a>
+                            @endif
+                            @if ($registro->arquivo)
+                                <a class="button secondary small" href="{{ route('tccs.versoes.pdf', [$tcc, $registro]) }}">Baixar PDF</a>
+                            @endif
+                        </div>
+                    @endif
+                </article>
             @empty
-                <p class="muted">Nenhuma orientação registrada.</p>
+                <p class="muted">Nenhuma orientação ou correção registrada.</p>
             @endforelse
         </section>
 

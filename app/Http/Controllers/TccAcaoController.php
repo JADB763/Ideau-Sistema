@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AcaoTcc;
+use App\Enums\TipoLog;
 use App\Models\Tcc;
 use App\Models\TccLog;
 use App\Models\Usuario;
@@ -11,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -64,8 +66,11 @@ class TccAcaoController extends Controller
             abort(404, 'Arquivo indisponível ou com integridade divergente. Restaure o backup.');
         }
 
-        $numero = $tcc->versoes()->where('id', '<=', $versao->id)->count();
+        // Versões são numeradas; orientações e correções levam o id do registro.
+        $nome = $versao->tipo === TipoLog::Versao
+            ? 'versao-'.$tcc->versoes()->where('id', '<=', $versao->id)->count()
+            : Str::slug($versao->tipo->value).'-'.$versao->id;
 
-        return $disco->download($caminho, "TCC-{$tcc->id}-versao-{$numero}.pdf");
+        return $disco->download($caminho, "TCC-{$tcc->id}-{$nome}.pdf");
     }
 }

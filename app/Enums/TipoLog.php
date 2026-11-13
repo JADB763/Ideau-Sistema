@@ -9,4 +9,5 @@ enum TipoLog: string
 {
     case Versao = 'Versão';
     case Orientacao = 'Orientação';
+    case Correcao = 'Correção';
 }
